@@ -388,7 +388,7 @@ function viewLijst() {
   const lijstPlekken = alle().filter((p) => p.soort !== "verblijf" && S.zicht[p.soort]);
   const kan = db && S.magSchrijven !== false;
   return h("div", {},
-    h("div", { class: "kop" }, h("div", {}, h("h1", { tekst: "Curaçao 2027" }), h("p", { tekst: "Familievakantie vanuit Jan Thiel" })),
+    h("div", { class: "kop" }, h("div", {}, h("h1", { tekst: "Curaçao 2027" }), h("p", { tekst: "Familievakantie vanuit Jan Thiel" }), h("p", { tekst: "25 februari" })),
       kan ? h("button", { type: "button", class: "knop klein", onclick: startToevoegen }, SVG(P.plus, 18, 2.2), "Plek") : null),
     S.modus === "kiezen" ? h("p", { class: "melding" }, "Tik op de kaart waar de nieuwe plek ligt.") : null,
     h("button", { type: "button", class: "thuiskaart", onclick: () => kies(THUIS.id) },
