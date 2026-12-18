@@ -6,3 +6,6 @@
   from = "/_blob/:id"
   to = "/api?blob=:id"
   status = 200
+
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "FAMILIECODE"
