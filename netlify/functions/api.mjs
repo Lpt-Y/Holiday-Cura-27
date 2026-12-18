@@ -16,12 +16,6 @@ export default async (req) => {
     if (!r) return new Response("Niet gevonden", { status: 404 });
     return new Response(r.data, { headers: { "Content-Type": r.metadata?.type || "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable" } });
   }
-  // Vanaf hier alleen met de juiste familiecode (foto's ophalen kan alleen met hun willekeurige id)
-  // Familiecode: zet in Netlify bij Environment variables FAMILIECODE
-  const code = Netlify.env.get("FAMILIECODE");
-  const gegeven = req.headers.get("x-familiecode") || url.searchParams.get("code");
-  // Familiecode uitgeschakeld
-  void code; void gegeven;
   // Foto uploaden (max 8 MB, alleen afbeeldingen)
   if (url.searchParams.get("upload") && req.method === "POST") {
     const type = req.headers.get("content-type") || "";

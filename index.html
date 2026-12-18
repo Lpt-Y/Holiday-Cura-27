@@ -185,9 +185,8 @@ h2.sectie span{font-size:15px;font-weight:400;color:var(--tekst2)}
   const ID_KEY = "cw-id", NAAM_KEY = "cw-naam";
   let id = localStorage.getItem(ID_KEY); if (!id) { id = "u" + crypto.randomUUID().replace(/-/g, "").slice(0, 16); localStorage.setItem(ID_KEY, id); }
   const vraagNaam = () => { let n = localStorage.getItem(NAAM_KEY); while (!n) { n = (prompt("Wat is je voornaam? Die staat bij alles wat je toevoegt.") || "").trim().slice(0, 30); } localStorage.setItem(NAAM_KEY, n); return n; };
-  const CODE_KEY = "cw-code";
-  const code = () => { try { localStorage.removeItem(CODE_KEY); } catch {} return ""; };
-  const api = (q, o = {}) => fetch("/api?" + new URLSearchParams(q), { ...o, headers: { ...(o.headers || {}), "x-familiecode": code() } }).then((r) => { return r; }).then((r) => { if (!r.ok) throw { code: "unavailable" }; return r.json(); });
+  try { localStorage.removeItem("cw-code"); } catch {}
+  const api = (q, o = {}) => fetch("/api?" + new URLSearchParams(q), o).then((r) => { if (!r.ok) throw { code: "unavailable" }; return r.json(); });
   const naamOpslaan = async () => { const n = vraagNaam(); await api({ c: "namen", id }, { method: "PUT", body: JSON.stringify({ naam: n, at: Date.now() }) }); };
   const coll = (c) => ({
     orderBy() { return this; }, limit() { return this; },
@@ -205,7 +204,7 @@ h2.sectie span{font-size:15px;font-weight:400;color:var(--tekst2)}
     me: async () => ({ name: localStorage.getItem(NAAM_KEY) || "" }),
     profiles: async (ids) => { const rows = await api({ c: "namen" }); const m = {}; for (const r of rows) m[r.id] = { name: r.data.naam }; return Object.fromEntries(ids.map((i) => [i, m[i] || { name: "" }])); },
   };
-  const assets = { upload: async (blob) => { await naamOpslaan(); const r = await fetch("/api?upload=1", { method: "POST", body: blob, headers: { "Content-Type": blob.type, "x-familiecode": code() } }); if (!r.ok) throw { code: "unavailable" }; return r.json(); }, delete: async () => {} };
+  const assets = { upload: async (blob) => { await naamOpslaan(); const r = await fetch("/api?upload=1", { method: "POST", body: blob, headers: { "Content-Type": blob.type } }); if (!r.ok) throw { code: "unavailable" }; return r.json(); }, delete: async () => {} };
   window.claude = { use: async (n) => ({ db, user, assets })[n] || null };
 })();
 </script>
