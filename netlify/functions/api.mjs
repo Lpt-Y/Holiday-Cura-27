@@ -20,7 +20,8 @@ export default async (req) => {
   // Familiecode: zet in Netlify bij Environment variables FAMILIECODE
   const code = Netlify.env.get("FAMILIECODE");
   const gegeven = req.headers.get("x-familiecode") || url.searchParams.get("code");
-  if (!code || gegeven !== code) return json({ error: "Geen toegang" }, 401);
+  // Familiecode uitgeschakeld
+  void code; void gegeven;
   // Foto uploaden (max 8 MB, alleen afbeeldingen)
   if (url.searchParams.get("upload") && req.method === "POST") {
     const type = req.headers.get("content-type") || "";

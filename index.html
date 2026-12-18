@@ -186,8 +186,8 @@ h2.sectie span{font-size:15px;font-weight:400;color:var(--tekst2)}
   let id = localStorage.getItem(ID_KEY); if (!id) { id = "u" + crypto.randomUUID().replace(/-/g, "").slice(0, 16); localStorage.setItem(ID_KEY, id); }
   const vraagNaam = () => { let n = localStorage.getItem(NAAM_KEY); while (!n) { n = (prompt("Wat is je voornaam? Die staat bij alles wat je toevoegt.") || "").trim().slice(0, 30); } localStorage.setItem(NAAM_KEY, n); return n; };
   const CODE_KEY = "cw-code";
-  const code = () => { let c = localStorage.getItem(CODE_KEY); while (!c) { c = (prompt("Familiecode?") || "").trim(); } localStorage.setItem(CODE_KEY, c); return c; };
-  const api = (q, o = {}) => fetch("/api?" + new URLSearchParams(q), { ...o, headers: { ...(o.headers || {}), "x-familiecode": code() } }).then((r) => { if (r.status === 401) { localStorage.removeItem(CODE_KEY); alert("Verkeerde familiecode. Probeer opnieuw."); location.reload(); } return r; }).then((r) => { if (!r.ok) throw { code: "unavailable" }; return r.json(); });
+  const code = () => { try { localStorage.removeItem(CODE_KEY); } catch {} return ""; };
+  const api = (q, o = {}) => fetch("/api?" + new URLSearchParams(q), { ...o, headers: { ...(o.headers || {}), "x-familiecode": code() } }).then((r) => { return r; }).then((r) => { if (!r.ok) throw { code: "unavailable" }; return r.json(); });
   const naamOpslaan = async () => { const n = vraagNaam(); await api({ c: "namen", id }, { method: "PUT", body: JSON.stringify({ naam: n, at: Date.now() }) }); };
   const coll = (c) => ({
     orderBy() { return this; }, limit() { return this; },
