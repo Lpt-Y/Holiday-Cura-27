@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Curaçao 2027</title>
+<meta name="claude:search" content="Gedeelde familiekaart voor een vakantie op Curaçao met de thuisbasis in Jan Thiel en genummerde stranden en borrelplekken. Iedereen kan plekken, tips en foto's toevoegen, met zijn naam erbij. Gemaakt voor de iPhone, met de kaart schermvullend en een paneel onderaan zoals in een kaarten-app.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;
+ --bg:#f2f2f7;--cel:#fff;--tekst:#000;--tekst2:rgba(60,60,67,.73);--tekst3:rgba(60,60,67,.45);--lijn:rgba(60,60,67,.29);--vul:rgba(120,120,128,.12);
+ --knop:#00727a;--accent:#00666d;--let:#8a4b00;--fout:#c4281c;--glas:rgba(255,255,255,.82);--glasrand:rgba(255,255,255,.65);--sel:#fff;
+ --zee:#156599;--land:#f3efe4;--kust:#8fc3d4;--weg:#fff;--wegrand:#d9cfb8;--label:#4b4a45;
+ --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.32,.72,0,1)}
+@media (prefers-color-scheme:dark){:root{
+ --bg:#000;--cel:#1c1c1e;--tekst:#fff;--tekst2:rgba(235,235,245,.6);--tekst3:rgba(235,235,245,.35);--lijn:rgba(84,84,88,.6);--vul:rgba(120,120,128,.24);
+ --knop:#00838c;--accent:#5ad1d8;--let:#ffb35c;--fout:#ff6b5e;--glas:rgba(30,30,32,.82);--glasrand:rgba(255,255,255,.12);--sel:#636366;
+ --zee:#156599;--land:#2a2a2d;--kust:#1f4a5c;--weg:#4b4b50;--wegrand:#3a3a3e;--label:#c9c9cf}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tekst);font:400 17px/1.3 var(--font);overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #2f9cff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{position:fixed;inset:0;display:grid;grid-template-columns:400px minmax(0,1fr)}
+.kaartvak{position:relative;grid-column:2}
+#kaart{position:absolute;inset:0;background:var(--zee)}
+.kaartvak{overflow:hidden}
+.zoomfoto{position:absolute;inset:0;z-index:1050;display:none;overflow:hidden;background:#000;clip-path:circle(0 at var(--x) var(--y));transition:clip-path .9s cubic-bezier(.32,.72,0,1)}
+.zoomfoto.aan{display:block}
+.zoomfoto.open{clip-path:circle(150% at var(--x) var(--y))}
+.zoomfoto{position:fixed;z-index:2000}
+.zoomfoto img{width:100%;height:100%;object-fit:cover;display:block}
+@media (orientation:landscape){.zoomfoto img{object-fit:contain}.zoomfoto .titel{bottom:16px!important}}
+.zoomfoto .titel{position:absolute;left:16px;right:72px;bottom:calc(24px + env(safe-area-inset-bottom));color:#fff;font:700 26px/1.15 var(--font);text-shadow:0 2px 10px rgba(0,0,0,.6)}
+@media (min-width:900px){.zoomfoto .titel{bottom:24px}}
+.zoomfoto .sluit{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:26px;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.leaflet-container{background:var(--zee)!important;font:inherit}
+.kust{fill:var(--land);fill-opacity:1;stroke:var(--kust);stroke-width:1.5}
+.weg-rand{stroke:var(--wegrand);fill:none}
+.weg{stroke:var(--weg);fill:none}
+.plaats{background:none;border:0;color:#fff;font:600 13px/1.2 var(--font);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.6);pointer-events:none}
+.sat{image-rendering:auto}
+.plaats span{display:block;transform:translate(-50%,-50%)}
+.ico{background:none;border:0}
+.pin{width:32px;height:32px;border-radius:50%;border:2.5px solid #fff;color:#fff;font:700 14px/27px var(--font);text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s var(--ease)}
+.pin svg{display:block;margin:5px auto 0}
+.pin.thuis{width:44px;height:44px;border-radius:14px;border-width:3px;display:grid;place-items:center}
+.pin.thuis svg{margin:0}
+.pin.familie{border-radius:10px}
+.pin.actief{transform:scale(1.3);box-shadow:0 0 0 4px rgba(255,255,255,.9),0 4px 14px rgba(0,0,0,.4)}
+.pin.nieuw{background:#2f6fde;animation:puls 1.4s infinite}
+@keyframes puls{50%{box-shadow:0 0 0 10px rgba(47,111,222,.25)}}
+.glas{background:var(--glas);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:1px solid var(--glasrand);box-shadow:0 6px 24px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.1);color:var(--tekst)}
+.filters{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:12px;right:68px;display:flex;gap:2px;padding:4px;border-radius:999px;width:max-content;max-width:calc(100% - 80px);overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filter{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px 0 8px;border:0;border-radius:999px;background:transparent;font-size:15px;white-space:nowrap;cursor:pointer}
+.filter[aria-pressed=true]{background:var(--sel);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stip{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--k);border:2px solid var(--k);flex:none}
+.filter[aria-pressed=false] .stip{background:transparent;border-color:var(--tekst)}
+.rond{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;padding:0;cursor:pointer}
+.banner{position:absolute;z-index:1001;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));display:none;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:999px;font-size:15px;font-weight:600;white-space:nowrap}
+.banner.aan{display:flex}
+.banner button{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--vul);cursor:pointer;font-weight:400}
+.leaflet-control-attribution{font-size:11px!important;background:var(--glas)!important;color:var(--tekst)!important}
+.leaflet-control-attribution a{color:inherit!important}
+.leaflet-bar{border:1px solid var(--glasrand)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.16)!important}
+.leaflet-bar a{width:44px!important;height:44px!important;line-height:42px!important;font-size:22px!important;background:var(--glas)!important;color:var(--tekst)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom-color:var(--lijn)!important}
+</style>
+<style>
+.paneel{grid-column:1;grid-row:1;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-right:1px solid var(--lijn);overscroll-behavior:contain}
+.greep{display:none}
+.inhoud{padding:24px 20px calc(32px + env(safe-area-inset-bottom))}
+.kop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.kop h1{margin:6px 0 2px;font-size:34px;line-height:41px;font-weight:700}
+.kop p{margin:0;font-size:15px;line-height:20px;color:var(--tekst2)}
+.knop{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border:0;border-radius:14px;background:var(--knop);color:#fff;text-decoration:none;font-size:17px;font-weight:600;cursor:pointer;width:100%}
+.knop.klein{min-height:44px;width:auto;padding:0 14px;font-size:15px;border-radius:999px;flex:none;margin-top:8px}
+.knop.zacht{background:var(--vul);color:var(--accent)}
+.knop:disabled{opacity:.5}
+.thuiskaart{margin-top:20px;width:100%;display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px;border:0;border-radius:14px;background:var(--cel);text-align:left;cursor:pointer}
+.thuiskaart img{width:72px;height:72px;border-radius:10px;object-fit:cover;display:block;background:var(--vul)}
+.thuiskaart small{display:block;font-size:13px;font-weight:600;color:#c2410c}
+@media (prefers-color-scheme:dark){.thuiskaart small{color:#ff9a6b}}
+.thuiskaart strong{display:block;font-size:17px;line-height:22px;font-weight:600}
+.thuiskaart span.sub{display:block;font-size:15px;line-height:20px;color:var(--tekst2)}
+.chev{color:var(--tekst3);display:grid}
+h2.sectie{margin:28px 4px 8px;font-size:20px;line-height:25px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+h2.sectie span{font-size:15px;font-weight:400;color:var(--tekst2)}
+.groep{list-style:none;margin:0;padding:0;background:var(--cel);border-radius:14px;overflow:hidden}
+.groep li{position:relative}
+.groep li+li::before{content:"";position:absolute;top:0;left:58px;right:0;border-top:.5px solid var(--lijn)}
+.rij{width:100%;min-height:60px;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 12px 8px 14px;border:0;background:transparent;text-align:left;cursor:pointer}
+.rij:active,.thuiskaart:active{background:var(--vul)}
+.badge{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700}
+.badge.familie{border-radius:9px}
+.rijtekst strong{display:block;font-size:17px;line-height:22px;font-weight:400}
+.rijtekst span{display:block;font-size:15px;line-height:20px;color:var(--tekst2)}
+.leeg{margin:0;padding:18px;background:var(--cel);border-radius:14px;color:var(--tekst2);font-size:15px}
+.voet{margin:16px 4px 0;font-size:13px;line-height:18px;color:var(--tekst2)}
+.melding{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--cel);font-size:15px;color:var(--tekst2)}
+.melding.fout{color:var(--fout)}
+.terug{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-6px 0 6px -8px;padding:0 10px 0 4px;border:0;border-radius:10px;background:transparent;color:var(--accent);font-size:17px;cursor:pointer}
+.foto{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;background:var(--vul)}
+.tag{display:inline-flex;align-items:center;gap:6px;margin:16px 0 8px;padding:4px 10px 4px 8px;border-radius:999px;color:#fff;font-size:13px;font-weight:600}
+.naam{margin:0;font-size:28px;line-height:34px;font-weight:700;outline:none}
+.meta{margin:4px 0 14px;font-size:15px;line-height:20px;color:var(--tekst2)}
+.lap{margin:0 0 16px;font-size:17px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.details li{padding:12px 16px;font-size:17px;line-height:22px}
+.details li+li::before{left:16px}
+.notitie{margin:12px 0 0;font-size:13px;line-height:18px;color:var(--let)}
+.acties{display:grid;gap:10px;margin-top:20px}
+.galerij{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.galerij figure{margin:0;position:relative}
+.galerij img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:var(--vul)}
+.galerij figcaption{font-size:12px;line-height:16px;color:var(--tekst2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tip{background:var(--cel);border-radius:14px;padding:12px 14px}
+.tip header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--tekst2);margin-bottom:4px}
+.tip header strong{color:var(--tekst);font-size:15px}
+.tip p{margin:0;font-size:17px;line-height:23px;white-space:pre-wrap;overflow-wrap:anywhere}
+.weg-knop{border:0;background:transparent;color:var(--fout);font-size:13px;min-height:32px;padding:0 4px;cursor:pointer}
+.veld{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--tekst2)}
+.invoer{width:100%;font-size:17px;line-height:22px;padding:12px 14px;border:0;border-radius:12px;background:var(--cel);color:var(--tekst);resize:vertical}
+.invoer::placeholder{color:var(--tekst2)}
+.segment{display:flex;padding:3px;border-radius:10px;background:var(--vul);gap:2px}
+.segment button{flex:1;min-height:40px;border:0;border-radius:8px;background:transparent;font-size:15px;cursor:pointer}
+.segment button[aria-pressed=true]{background:var(--sel);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.verborgen{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:899px){
+ .app{display:block}
+ .kaartvak{position:absolute;inset:0}
+ .paneel{position:absolute;z-index:1100;left:0;right:0;bottom:0;height:44%;border:0;border-radius:22px 22px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.2);transition:height .35s var(--ease)}
+ .app[data-sheet=groot] .paneel{height:calc(100% - 56px - env(safe-area-inset-top))}
+ .app[data-sheet=klein] .paneel{height:120px}
+ .greep{display:flex;justify-content:center;align-items:center;position:sticky;top:0;z-index:2;width:100%;height:30px;padding:0;border:0;background:var(--bg);cursor:pointer}
+ .greep span{width:36px;height:5px;border-radius:3px;background:var(--tekst3)}
+ .inhoud{padding:2px 16px calc(28px + env(safe-area-inset-bottom))}
+ .kop h1{margin-top:0;font-size:28px;line-height:34px}
+ .leaflet-control-zoom{display:none}
+ .filter .n{display:none}
+ .filters{right:auto}
+ .leaflet-bottom{bottom:44%}
+ .app[data-sheet=groot] .leaflet-bottom{bottom:100%}
+ .app[data-sheet=klein] .leaflet-bottom{bottom:120px}
+}
+@media (prefers-reduced-transparency:reduce){.glas,.leaflet-bar a{background:var(--cel)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@media (prefers-contrast:more){.glas{background:var(--cel);border:2px solid var(--tekst)}:root{--tekst2:var(--tekst)}}
+
+/* Liquid Glass, spaarzaam: alleen zwevende knoppen */
+.glas,.leaflet-bar{background:rgba(255,255,255,.55)!important;-webkit-backdrop-filter:blur(16px) saturate(180%)!important;backdrop-filter:blur(16px) saturate(180%)!important;border:.5px solid rgba(255,255,255,.6)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 4px 16px rgba(0,0,0,.15)!important;color:#000!important}
+.leaflet-bar a{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:#000!important}
+.filter{color:#000;font-size:15px}
+.filter[aria-pressed=true]{background:#fff!important}
+.filter[aria-pressed=false]{opacity:.5;text-decoration:none}
+.stip{width:24px;height:24px}
+.filter[aria-pressed=false] .stip{background:transparent;border-color:var(--k)}
+.filter[aria-pressed=false] .stip svg{stroke:var(--k)}
+@media (prefers-reduced-transparency:reduce){.glas,.leaflet-bar{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+</style>
+
+<div class="app" id="app" data-sheet="mid">
+  <div class="kaartvak">
+    <div id="kaart" role="region" aria-label="Kaart van Curaçao"></div>
+    <div class="glas filters" id="filters" role="group" aria-label="Toon op de kaart"></div>
+    <button type="button" class="glas rond" id="alles" aria-label="Toon alle plekken" title="Toon alle plekken">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <div class="zoomfoto" id="zoomfoto" role="dialog" aria-label="Foto van de plek"><img id="zoomimg" alt=""><div class="titel" id="zoomtitel"></div><button type="button" class="sluit" id="zoomsluit" aria-label="Sluit foto">×</button></div>
+    <div class="glas banner" id="banner" role="status"><span>Tik op de kaart waar de plek ligt</span><button type="button" id="annuleer">Annuleer</button></div>
+  </div>
+  <aside class="paneel" id="paneel" aria-label="Plekken">
+    <button type="button" class="greep" id="greep" aria-label="Paneel vergroten" aria-expanded="false"><span></span></button>
+    <div class="inhoud" id="inhoud"><div class="kop"><div><h1>Curaçao 2027</h1><p>Familievakantie vanuit Jan Thiel</p></div></div><p class="melding">Kaart wordt geladen...</p></div>
+  </aside>
+</div>
+
+<script>
+/* Netlify-adapter: vervangt de Claude-opslag door Netlify Functions + Blobs */
+(() => {
+  const ID_KEY = "cw-id", NAAM_KEY = "cw-naam";
+  let id = localStorage.getItem(ID_KEY); if (!id) { id = "u" + crypto.randomUUID().replace(/-/g, "").slice(0, 16); localStorage.setItem(ID_KEY, id); }
+  const vraagNaam = () => { let n = localStorage.getItem(NAAM_KEY); while (!n) { n = (prompt("Wat is je voornaam? Die staat bij alles wat je toevoegt.") || "").trim().slice(0, 30); } localStorage.setItem(NAAM_KEY, n); return n; };
+  const CODE_KEY = "cw-code";
+  const code = () => { let c = localStorage.getItem(CODE_KEY); while (!c) { c = (prompt("Familiecode?") || "").trim(); } localStorage.setItem(CODE_KEY, c); return c; };
+  const api = (q, o = {}) => fetch("/api?" + new URLSearchParams(q), { ...o, headers: { ...(o.headers || {}), "x-familiecode": code() } }).then((r) => { if (r.status === 401) { localStorage.removeItem(CODE_KEY); alert("Verkeerde familiecode. Probeer opnieuw."); location.reload(); } return r; }).then((r) => { if (!r.ok) throw { code: "unavailable" }; return r.json(); });
+  const naamOpslaan = async () => { const n = vraagNaam(); await api({ c: "namen", id }, { method: "PUT", body: JSON.stringify({ naam: n, at: Date.now() }) }); };
+  const coll = (c) => ({
+    orderBy() { return this; }, limit() { return this; },
+    onSnapshot(next, err) {
+      let stop = false;
+      const tik = async () => { try { const rows = await api({ c }); if (!stop) next({ metadata: { fromCache: false }, docs: rows.map((r) => ({ id: r.id, data: () => r.data })) }); } catch (e) { } if (!stop) setTimeout(tik, 8000); };
+      tik(); coll._refresh[c] = tik; return () => { stop = true; };
+    },
+    async add(data) { await naamOpslaan(); const r = await api({ c }, { method: "POST", body: JSON.stringify(data) }); coll._refresh[c]?.(); return r; },
+  });
+  coll._refresh = {};
+  const db = { collection: coll, doc: (p) => ({ delete: async () => { const [c, d] = p.split("/"); await api({ c, id: d }, { method: "DELETE" }); coll._refresh[c]?.(); } }) };
+  const user = {
+    id: async () => id, isOwner: async () => false, can: async () => true,
+    me: async () => ({ name: localStorage.getItem(NAAM_KEY) || "" }),
+    profiles: async (ids) => { const rows = await api({ c: "namen" }); const m = {}; for (const r of rows) m[r.id] = { name: r.data.naam }; return Object.fromEntries(ids.map((i) => [i, m[i] || { name: "" }])); },
+  };
+  const assets = { upload: async (blob) => { await naamOpslaan(); const r = await fetch("/api?upload=1", { method: "POST", body: blob, headers: { "Content-Type": blob.type, "x-familiecode": code() } }); if (!r.ok) throw { code: "unavailable" }; return r.json(); }, delete: async () => {} };
+  window.claude = { use: async (n) => ({ db, user, assets })[n] || null };
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- Vaste gegevens (posities uit OpenStreetMap) ---------- */
+const KAART = {"c":["{_iFlu{h@lAGa@c@q@SmAAeAOy@Dk@F_A`@Wn@Ch@FXTDVQhCQx@Y`BY","wwnFdsci@UAo@Vw@DQJECOJQ@AFOI?LEBIC?MG?BNQHKGEQs@J[?ELe@AGNGWm@HQCEDIGs@DCRISUJUCILEKUEO?CFQKy@?Q^@LHHGTTL\\ELHKDMEE@Mh@[WOBICB_@IALa@Gq@OCwAFaA\\IF@FICaAb@?DI?{@l@U@FRCT@\\XPCVS@EKQa@Dm@OMI@{@XaBbA[JoAt@e@d@K??FQLI@INs@l@Sb@G??JOL@JG??JGFQjBAv@SfCIR@FN@@NMHS?HPUAWr@?JIFWt@HJIAGBYv@DFKD[t@FTMEWh@ANDFGAAHKBa@v@Ih@MNHFGB@FIKAH]^HNMGBLOAU`@DFIAKP@NICS^GBAFFLMIg@n@HLKGEBk@`AQj@Y^FDKAYb@JNOCKFc@p@]t@Qp@?^j@t@N?\\HTX|@XLRVL@LHABJD?BD\\KrA{AXOZGFITIPUREt@CBHp@l@d@JfAm@`Bc@L[XBRZv@^R?VSHD|@_@NDDPTLz@?tA]X[\\E@QP?DL|@L~B?DUHTt@G~@k@REN@p@QDULOMG?IFHJCRDEXDZVFPA@Z\\f@RTJCBLZVRDBHRL`AUdAm@X]RG^Az@[NUFo@L]RCZ_@\\SvBo@HGXy@HGGQDuBGEKJq@YGe@m@TSEEM?HE@BRINUCCSI?ENBQQK?GYPUMNMJAKPJDRUP@d@O?O]GAKY?MQ^c@BSFECSJEBJL@FFG^RTZFOP@RHDJGHD@NVS?DBEJ@HLCVBHLLPDBNPD?QL@FUNMbAUb@YLYAc@JWL?VUf@s@jAsAJAVa@?IRi@MBDCEAMRg@@EGDW[U]EGQHMFAFKRAG@JJ?THDX?FDF^VAXLHLp@u@\\SHD^?t@Lz@MNOEcB^s@NCPQPEXDb@s@XSRBZRn@ANS@a@FE\\}@NOVCd@Rj@@FEB[DDDGF?LRlBFh@WRy@FOTQj@YJBRQTAXQb@cABURg@h@m@Dq@d@cB@YMm@[a@mC_B}@O@k@a@oAAg@|@oCB_@Pc@TWTaALENYn@_@b@w@b@YAETECJF??Mh@Cb@BTJDH@GRDNg@LQx@ObAc@P?x@]rB}B\\e@zCc@LIP[v@]DKp@B@LJA^F^O`As@p@u@AAFKIYTq@B[GQN]F?GA@KHEF@?FJO@Fj@STu@JIF_@NGDM@Oh@gBLOTCJIw@UMFEXQJ[GQDUSGFw@FIDGTWCD[EGOJCRMDEYD?BQKFS?IM?KPM@QR@LKEJJ@@GGIFA@GT?AHF?BOQGEMLM@KPG\\d@v@\\DLVNDHJBZS^?^ZVMh@PLUD@BOREEE@MVQCEFMDABJDKKEHMr@}@DDCIlAcCCAJ[AGDJG\\J_@GOJLEM@WNs@HBH[IEVo@D_@DKF?D@@JFWIHIIHo@AQIO]WOUw@e@wAQUDJd@QRAJPBERMKG?EDEGCBDLEJJBLEHDUP?VHPAH]GE_@IH@PIFEEGu@BUEAK`@D`@Oh@oAVIOGPO]Ck@SI^?JFBn@FELD?MJ_@[MJa@]WY??Op@Aj@KDIGM{@MK[IA@IVGJZn@@t@OHIC_@DUIO[?@QHD?MJE@GSFq@AF[ECD[Iy@FGGG?SJBDKJAFr@HET^KQD@PGUs@RGJNe@sA@GY?EKAFUJCVK@Ub@BNJ??FF??p@]JYAGTa@?k@KMHIECFGUKTJYD?BHHg@g@e@a@DPEIELSPGzAZz@u@Bg@p@E@HBWJV`@MBE\\NH^P?Dw@P@Et@LDBCBq@V@FFKrAH?JYZQd@?BUDDHCFE?OL@@^OD?NOV[@?KOOCPHTEHQCE[OJAPI@?HDBIJDFKLBHLGBBBPQD?NF@ALDF\\MJMBMPACQXARb@P@?DoA\\H?BHSJZ\\KDa@Ss@EKJAb@Pl@~@RZBhAf@f@iABUCSTSFFEd@c@f@@VWZh@l@R?TgABL@OGA@Uf@iCJ[H?EIFE@JFSI@BMH?AFBGIGBCDH@GGEDCBFEKDOFA@MVg@ACHMDDASRWBMJBIG@CLH@OGCBIDLBGIMFKD@GCBEDA@HDGCGL[`@s@HBCKHAAHBA@ULGBURMFBIKBIF@?Qd@c@PDVYFQCED@[o@BM\\e@f@a@BUPOJg@NO`@_AGNHEFOQ?AIDKLIJBFA@FN_@PKNW@M^w@E?EOe@U][We@]M@E[VM\\GEFw@LGAFJJHAEa@h@s@j@ENDBIZSJBFEPLJG\\@L[JGl@MRw@Oq@QKa@H[?YCEKUC[NO@W]Yh@Fx@PRXCHFR@DHCPHHU?]MoAIBLEJL@BXk@n@K@GGQLCDFBCJFDGTIBKOBEQCGb@O@EKIALIBQPEDOGMUGULOCEMVAAKGEAOIIK?fAWTHBMNA@EA[SHCKDCGI]EOHIACORGh@@VKH?PI@G\\KIGH@ICCFO?AGIBu@h@q@G@GNCEEEDEK^CLKPADKH@@GYCCFQAONGMQDGE?KHCAO`@LFYFCJHNC?FNEBHP@DQMEEMHCNBGQEAMFGNCAIGHMCCSDFJOJw@Bs@OCGHYTIP?DWIIG?SJJ]QMDSf@_@p@IPMXC@KJAZDFH@JOR^CDFGJRGBTJEJSF@DHDADRDGH?LUBPFCLHDEVJDLM@AIIHUESHYT?LHTCDI@CEABJLMD?HKAILMB@JML@VRGb@g@Zb@b@Gl@Zd@AFDf@a@`@m@x@qBV[nAs@tAeCI@w@|AY\\iBlAECDeARgAJGR?ZI\\@x@}@DOXUHWAi@Vs@WK@Gd@Ht@_AAr@EJ_@PQT[xAIJBPf@mBx@s@ToCXu@J{@hAsBHcBp@wCIc@a@m@sA}@u@gBUeA?eATeAEm@?iAPy@R]N}@?eBJ]@UOwBIYMSNf@DjAHh@?VI`@QFIMSEMWMK@OMi@HOFs@FIJ_@JAEUDIKMEFIES@IH@LKACJGEKH@DI@BFIBENIBU^UPGPeBpB}AjCCNE@c@d@cBjA_@`@_Bp@}@n@CLcBbAmApA@HMBk@d@u@t@CJ[R?Fa@Le@\\EHK?AJGCiAv@kAf@eCrAo@d@QVwAf@yARc@TJPF\\ND@JZH\\p@HIr@QVB@MNCb@m@TIDMEKHQTCNWPEBJL@BNM@ERIFCTDRQFDPEHBF@CJ@DCCKRELd@KPE?EKOHJPHC?N_@GSHENj@J@PM?QS]ZEAAMI?GDXLCJBPQFEIONFJJO?THBEFJH?F\\ORj@YBG\\MFIAC]_@\\Br@JCPZKNa@JCDSAEMUAIONO?c@EIFWGFMKCMJC@IWOCh@]HKd@ONo@AIML]SHOIFy@XUFBJ[XSIGQLO?IGBEGMJMDDDSb@a@KY@Kc@i@QMI[OGEMIAUBo@^GAg@PYDc@NEJGEOBiAb@sAdADRWAY`@KBM\\c@d@_@r@?NSVHNMCYj@JFQ@c@v@MHmAbBiBvDYXWj@c@f@CLW`@B^FFINBXIN@JHFIFBDODA^DTDMJFAHFDCb@SLBNEdAFLI\\HBFNQAAF@ZWdBMvBB\\IdCF~AGbAy@zEgBxC[lA@LEFGbAED^fDBp@MnA@LE@S~AKP?Ly@pCa@~Cw@lC}@rAcCpBw@|@e@p@{BzDoB`Bq@jASRAJ_BdBwBdDCNg@h@kBr@k@\\GCWLk@d@IJFE?BURM@QPYLGLg@RIJODMCc@NKNIAMJO?wDzBOVCPPb@Ll@HBCb@K?DOEWQSCQe@o@IC","atkFj`_i@GOOFPRHGCC","k}jFps_i@AJL@BKHBHENJFGEI[IM@KL"],"r":["ufkFld`i@rBI~CyA`@?","iulFr_bi@XGw@HyFu@[YdCeKrO`AhBZbAn@jDL","mwkFhuai@xCc@lAJf@yCi@xCoAKmGlAoB]PB","wnkFns`i@y@c@a@yASqCuAuAkAuB?]In@NK","}wkFjd`i@MlAyA|AUtAXjEe@nD{AHc@TIuAVwAGf@","gjlF|t`i@BhCzCfGlA{ATwBz@m@j@\\nEHlBj@jEb@IbBl@h@Fn@m@x@sAbEi@l@OvD_Dn@","knkFf}`i@U{@m@s@Ew@{@c@yB[[qB]g@\\l@TbBf@VmA`@","gjlF|t`i@NsD?n@","yzkFrv_i@sE_EPhDK~Bh@lEp@v@rAD~BbA","{hkFbm_i@iBx@i@vAwBnBi@fBeD~ELfC","ufkFld`i@gEfC","yzkFrv_i@dD\\lBM","_tlFh_bi@lDw@UF","qclF~zai@z@N{@SuAJcGlA~FoArAG","ankFrmai@]~@`@}@o@i@cAO","sukF`|ai@j@MtAgBj@yB","_hoFzeei@i@V_@~@`@{@hA}@e@wF|@eHhAuA","yukF|{ai@aDGh@F","ktlF~~ai@VcBb@Wr@{Ab@O","ualFn{ai@xED","ijoFrhei@s@`B_EvAU~B_CAc@OA[eH_Ae@cA]MsCfB[`B{Ap@{AJo@YcAEy@sCJaDb@yATmC`BuDvAo@tA_BtDsBdC]rAwErDGfCkBdEwA`CYdE_C^?WA","qilFpl`i@Fo@_@s@IoC`@eF","}foFxdei@|Aq@vC]hDyDjBoC`BwEzCwB~@}DpD{HzC}CDgFnEkElO{KrBgCpG{FvHgNXgBG`@","knkFns`i@Y|@B`A@wAn@oAp@{CWqCiAuAE_Dn@qBfCgDjA_DtAeBLs@","q`lFjx`i@F^_At@SrBiApAHhC_EnFoApD@S","swkFde`i@u@lEb@pD","oolFrwai@j@uBYdA","onkFb}`i@gEc@uBk@oEKg@[b@UbF_@","}wkFzsai@|Cq@NwDh@q@vAgEh@o@Eq@o@o@JkB[aA`@g@cAe@Al@`@^\\c@{@a@","scoFzpdi@xAwBG_Cb@_CM}AvCd@r@GrD_GtBiBlCYb@e@tDeAlBcA","ipkFptai@i@vBsAfBk@J","w~kFluai@q@qAEyB[sBoB{DjBzD\\pBD|Bp@pAbA]rCYVl@","q~kFnuai@r@Y|CYPl@"],"p":[["Willemstad",12.10667,-68.93513],["Soto",12.27899,-69.11012],["Sint Willibrordus",12.21683,-69.06465],["Nieuwpoort",12.05246,-68.83036]]};
+const SOORTEN = {
+  verblijf: { label: "Verblijf", een: "Thuisbasis", kleur: "#c2410c" },
+  borrel: { label: "Borrel", een: "Borrelplek", kleur: "#1d3f9e" },
+  strand: { label: "Stranden", een: "Strand", kleur: "#00727a" },
+  natuur: { label: "Natuur", een: "Natuur", kleur: "#3d7a2a" },
+  overig: { label: "Overig", een: "Tip van de familie", kleur: "#7a3fb0" },
+};
+const VAST = [
+  { id: "hilltop", foto: "fotos/hilltop.jpg", nr: 0, soort: "verblijf", naam: "Appartement Hilltop 02", kort: "Hilltop 02", sub: "Boca Gentil Resort, Jan Thiel", lat: 12.0744, lng: -68.8766,
+    tekst: "Onze thuisbasis in Jan Thiel. Op loopafstand van de beachclubs Papagayo en Zanzibar, dus na een dagje uit is de borrel nooit ver weg.",
+    details: ["Begane grond met zeezicht", "3 slaapkamers: max. 6 personen + 1 kind onder 2 jaar", "2 badkamers", "Terras van 40 m² met BBQ", "Gedeeld zwembad"] },
+  { id: "janthiel", foto: "fotos/janthiel.jpg", nr: 1, soort: "borrel", naam: "Jan Thiel Beach", kort: "Jan Thiel Beach", sub: "Vrijdagmiddagborrel", lat: 12.07502, lng: -68.87973,
+    tekst: "Onze vaste plek voor de vrijdagmiddagborrel. De beachclubs liggen naast elkaar aan de baai en we lopen er vanaf het appartement naartoe, dus niemand hoeft te rijden." },
+  { id: "mambo", foto: "fotos/mambo.jpg", nr: 2, soort: "strand", naam: "Mambo Beach", kort: "Mambo Beach", lat: 12.0869, lng: -68.89937,
+    tekst: "Levendig strand naast het Sea Aquarium, met strandbars, restaurants en winkels aan de boulevard. Golfbrekers houden het water rustig, handig met de kleinste. Kort rijden vanaf Jan Thiel." },
+  { id: "groteknip", foto: "fotos/groteknip.jpg", nr: 3, soort: "strand", naam: "Grote Knip (Playa Kenepa Grandi)", kort: "Grote Knip", lat: 12.35189, lng: -69.15141,
+    tekst: "Het ansichtkaartstrand van Banda Abou: wit zand, felblauw water en schaduwhutjes. Druk in het weekend, dus vroeg vertrekken loont. Combineer met Kleine Knip en Playa Lagun op één westkustdag." },
+  { id: "kleineknip", foto: "fotos/kleineknip.jpg", nr: 4, soort: "strand", naam: "Kleine Knip (Playa Kenepa Chiki)", kort: "Kleine Knip", lat: 12.34116, lng: -69.15253,
+    tekst: "Kleiner en intiemer strandje vlak naast Grote Knip. Bij het snorkelen langs de rotsen is de kans op zeeschildpadden groot." },
+  { id: "casabao", foto: "fotos/casabao.jpg", nr: 5, soort: "strand", naam: "Cas Abao Beach", kort: "Cas Abao", lat: 12.22785, lng: -69.09231,
+    tekst: "Verzorgd strand met ligbedden, strandbar, douches en een duikschool. Zacht aflopende bodem met veel jonge vis bij de ingang; goed te combineren met Porto Mari. Toegang is betaald." },
+  { id: "portomari", foto: "fotos/portomari.jpg", nr: 6, soort: "strand", naam: "Playa Porto Mari", kort: "Porto Mari", sub: "Strand met houten steiger", lat: 12.21896, lng: -69.0865,
+    notitie: "Eigen foto van de steiger? Controleer of het deze pier is.",
+    tekst: "Breed wit strand met de houten steiger, een strandbar en een duikcentrum. Bekend om het dubbele rif: ideaal voor een eerste snorkel- of duikdag met de familie." },
+  { id: "lagun", foto: "fotos/lagun.jpg", nr: 7, soort: "strand", naam: "Playa Lagun", kort: "Playa Lagun", lat: 12.31826, lng: -69.15048,
+    tekst: "Kleine baai tussen kalkstenen kliffen, met vissersbootjes op het strand. Rustig water in de baai en koraal en sponzen langs de rotsen: echt een familiestrand om te snorkelen." },
+  { id: "karakter", foto: "fotos/karakter.jpg", nr: 8, soort: "strand", naam: "Karakter, Coral Estate", kort: "Karakter", sub: "Duik- en snorkelspot", lat: 12.19845, lng: -69.07899,
+    tekst: "Beachclub Karakter op Coral Estate aan de westkust: restaurant aan het water en een rif om te duiken en snorkelen. Neem een ID of rijbewijs mee voor de slagboom bij de ingang van het terrein." },
+  { id: "christoffel", nr: 9, soort: "natuur", naam: "Christoffelberg", kort: "Christoffelberg", sub: "Hoogste punt van het eiland", lat: 12.3500, lng: -69.1170, foto: "fotos/christoffel.jpg",
+    tekst: "De hoogste berg van Curaçao, in Christoffelpark. Vroeg beginnen loont: het is dan koeler en het uitzicht over het eiland is op zijn mooist." },
+];
+const THUIS = VAST[0];
+
+/* ---------- Status ---------- */
+const S = { zicht: { verblijf: true, borrel: true, strand: true, natuur: true, overig: true }, gekozen: null, modus: "lijst", nieuwPunt: null,
+  familie: [], tips: [], fotos: [], namen: {}, ik: null, eigenaar: false, magSchrijven: null, magFoto: false, geladen: false, fout: "" };
+let db = null, user = null, assets = null;
+
+/* ---------- Hulpjes ---------- */
+const $ = (id) => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "tekst") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "style") e.style.cssText = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+const SVG = (d, s = 20, w = 1.8) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
+const ICON = { verblijf: "M3.5 10.5 12 3.5l8.5 7V20h-6v-6h-5v6h-6z", borrel: "M5 4h14l-7 8zM12 12v8M8 20h8", strand: "M3 11a9 7 0 0 1 18 0zM12 11v10M8 21h8", natuur: "M2 20l7-12 4 6 3-4 6 10z", overig: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" };
+const P = { huis: "M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z", vink: "M5 12.5l4.5 4.5L19 7.5", terug: "M14.5 5 7.5 12l7 7", verder: "M9.5 5l7 7-7 7",
+  route: "M6 20v-7a4 4 0 0 1 4-4h9m-4-4 4 4-4 4", plus: "M12 5v14M5 12h14", camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", ster: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" };
+function km(a, b) { const r = (x) => x * Math.PI / 180; const q = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 6371 * 2 * Math.atan2(Math.sqrt(q), Math.sqrt(1 - q)); }
+const kmT = (p) => km(THUIS, p).toFixed(1).replace(".", ",") + " km";
+const datum = (t) => { if (!t) return ""; const d = new Date(t); const nu = new Date(); const dag = 864e5; const diff = Math.floor((new Date(nu.toDateString()) - new Date(d.toDateString())) / dag);
+  if (diff === 0) return "vandaag"; if (diff === 1) return "gisteren"; return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" }); };
+const naam = (id) => id && id === S.ik ? "Jij" : (S.namen[id] || "Iemand");
+const placeholder = (t) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><defs><linearGradient id="z" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7f1f3"/><stop offset=".58" stop-color="#5cc3cb"/><stop offset=".58" stop-color="#f1e6cf"/><stop offset="1" stop-color="#e5d3ad"/></linearGradient></defs><rect width="800" height="500" fill="url(#z)"/><text x="400" y="232" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="40" font-weight="700" fill="#0b2233">${String(t).replace(/[&<>"']/g, "")}</text><text x="400" y="278" text-anchor="middle" font-family="-apple-system,Arial,sans-serif" font-size="24" fill="#0b2233">Voeg hieronder een vakantiefoto toe</text></svg>`);
+const alle = () => [...VAST, ...S.familie];
+const vind = (id) => alle().find((p) => p.id === id);
+const magWeg = (door) => !!door && door === S.ik;
+const routeG = (p) => p.soort === "verblijf" ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : `https://www.google.com/maps/dir/?api=1&origin=${THUIS.lat},${THUIS.lng}&destination=${p.lat},${p.lng}&travelmode=driving`;
+const routeA = (p) => p.soort === "verblijf" ? `https://maps.apple.com/?ll=${p.lat},${p.lng}&q=${encodeURIComponent(p.kort)}` : `https://maps.apple.com/?saddr=${THUIS.lat},${THUIS.lng}&daddr=${p.lat},${p.lng}&dirflg=d`;
+const smal = () => matchMedia("(max-width: 899px)").matches;
+const rustig = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Kaart ---------- */
+function decode(s) { let i = 0, la = 0, lo = 0; const o = []; while (i < s.length) { for (const k of [0, 1]) { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const v = (r & 1) ? ~(r >> 1) : (r >> 1); if (k === 0) la += v; else lo += v; } o.push([la / 1e4, lo / 1e4]); } return o; }
+const map = L.map("kaart", { zoomControl: false, attributionControl: true, minZoom: 9, maxZoom: 15, zoomSnap: 0.25, maxBounds: [[10.8, -70.2], [13.2, -67.8]], maxBoundsViscosity: 0.6 });
+L.control.zoom({ position: "bottomright", zoomInTitle: "Inzoomen", zoomOutTitle: "Uitzoomen" }).addTo(map);
+map.attributionControl.setPrefix(false).addAttribution('<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX (Copernicus 2021), CC BY-NC-SA · &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+// Satellietbeeld: Sentinel-2 cloudless 2021 (EOX), helderder gemaakt; één afbeelding, dus geen naden
+L.imageOverlay("satelliet.jpg", [[11.95334939364341, -69.2578125], [12.42584778302913, -68.6865234375]], { className: "sat", interactive: false }).addTo(map);
+KAART.p.forEach(([n, la, lo]) => L.marker([la, lo], { interactive: false, keyboard: false, icon: L.divIcon({ className: "plaats", html: "<span>" + n.replace(/[&<>]/g, "") + "</span>", iconSize: [0, 0] }) }).addTo(map));
+const eiland = L.latLngBounds(decode(KAART.c.reduce((a, b) => (b.length > a.length ? b : a))));
+map.fitBounds(eiland, { padding: [20, 20] });
+setTimeout(() => map.fitBounds(eiland, { ...marge(), paddingTopLeft: [16, smal() ? 70 : 90], maxZoom: 12, animate: false }), 120);
+
+const markers = {}; let lijn = null, nieuwMarker = null;
+function icoon(p, actief) {
+  const k = SOORTEN[p.soort].kleur, a = actief ? " actief" : "";
+  if (p.soort === "verblijf") return L.divIcon({ className: "ico", html: `<div class="pin thuis${a}" style="background:${k}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${P.huis}"/></svg></div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
+  if (p.familie) return L.divIcon({ className: "ico", html: `<div class="pin familie${a}" style="background:${k}"><svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" stroke="none"><path d="${P.ster}"/></svg></div>`, iconSize: [32, 32], iconAnchor: [16, 16] });
+  return L.divIcon({ className: "ico", html: `<div class="pin${a}" style="background:${k}">${p.nr}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] });
+}
+function tekenPins() {
+  const ids = new Set();
+  for (const p of alle()) {
+    ids.add(p.id);
+    const zichtbaar = S.zicht[p.soort];
+    let m = markers[p.id];
+    if (!m) { m = markers[p.id] = L.marker([p.lat, p.lng], { icon: icoon(p, false), title: p.kort, alt: p.kort, riseOnHover: true, zIndexOffset: p.soort === "verblijf" ? 1000 : 0 }); m.on("click", () => kies(p.id)); }
+    m.setLatLng([p.lat, p.lng]); m.setIcon(icoon(p, p.id === S.gekozen));
+    if (zichtbaar && !map.hasLayer(m)) m.addTo(map); if (!zichtbaar && map.hasLayer(m)) map.removeLayer(m);
+  }
+  for (const id of Object.keys(markers)) if (!ids.has(id)) { map.removeLayer(markers[id]); delete markers[id]; }
+}
+function marge() { const ph = smal() ? $("paneel").offsetHeight : 0; return smal() ? { paddingTopLeft: [28, 120], paddingBottomRight: [28, ph + 24] } : { paddingTopLeft: [60, 90], paddingBottomRight: [60, 60] }; }
+function focusOp(p) {
+  if (lijn) { map.removeLayer(lijn); lijn = null; }
+  if (!p) return;
+  const o = { ...marge(), animate: !rustig(), duration: 0.6, maxZoom: 15 };
+  sluitFoto(); map.once("moveend", () => { if (S.gekozen === p.id) toonFoto(p); });
+  if (p.soort === "verblijf") { map.flyToBounds(L.latLng(p.lat, p.lng).toBounds(1500), o); return; }
+  lijn = L.polyline([[THUIS.lat, THUIS.lng], [p.lat, p.lng]], { color: SOORTEN[p.soort].kleur, weight: 3, opacity: 0.95, dashArray: "1 9", lineCap: "round", interactive: false }).addTo(map);
+  map.flyToBounds(L.latLngBounds([[THUIS.lat, THUIS.lng], [p.lat, p.lng]]), o);
+}
+map.on("click", (e) => {
+  if (S.modus !== "kiezen") return;
+  S.nieuwPunt = { lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5) };
+  if (nieuwMarker) map.removeLayer(nieuwMarker);
+  nieuwMarker = L.marker(e.latlng, { interactive: false, icon: L.divIcon({ className: "ico", html: '<div class="pin nieuw"></div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
+  S.modus = "nieuw"; $("banner").classList.remove("aan"); zetSheet("groot"); render();
+  setTimeout(() => $("veld-naam")?.focus(), 380);
+});
+function toonFoto(p) {
+  const zf = $("zoomfoto"), pt = map.latLngToContainerPoint([p.lat, p.lng]);
+  zf.style.setProperty("--x", pt.x + "px"); zf.style.setProperty("--y", pt.y + "px");
+  $("zoomimg").src = fotoVan(p); $("zoomimg").alt = p.naam; $("zoomtitel").textContent = p.kort;
+  const r = $("kaart").getBoundingClientRect(); zf.style.setProperty("--x", (r.left + pt.x) + "px"); zf.style.setProperty("--y", (r.top + pt.y) + "px");
+  zf.classList.add("aan"); requestAnimationFrame(() => requestAnimationFrame(() => zf.classList.add("open")));
+}
+function sluitFoto() { const zf = $("zoomfoto"); if (!zf.classList.contains("aan")) return; zf.classList.remove("open"); setTimeout(() => { if (!zf.classList.contains("open")) zf.classList.remove("aan"); }, 650); }
+$("zoomsluit").addEventListener("click", sluitFoto);
+$("zoomfoto").addEventListener("click", (e) => { if (e.target.id !== "zoomsluit") sluitFoto(); });
+$("alles").addEventListener("click", () => { const pts = alle().filter((p) => S.zicht[p.soort]).map((p) => [p.lat, p.lng]); if (pts.length) map.flyToBounds(L.latLngBounds(pts), { ...marge(), animate: !rustig(), duration: 0.6, maxZoom: 14 }); });
+$("annuleer").addEventListener("click", () => stopToevoegen());
+
+/* ---------- Paneel (sheet op iPhone) ---------- */
+function zetSheet(s) { $("app").dataset.sheet = s; $("greep").setAttribute("aria-expanded", s === "groot"); $("greep").setAttribute("aria-label", s === "groot" ? "Paneel verkleinen" : "Paneel vergroten"); setTimeout(() => map.invalidateSize(), 360); }
+$("greep").addEventListener("click", () => zetSheet($("app").dataset.sheet === "groot" ? "mid" : "groot"));
+let startY = null;
+$("greep").addEventListener("touchstart", (e) => { startY = e.touches[0].clientY; }, { passive: true });
+$("greep").addEventListener("touchend", (e) => { if (startY == null) return; const dy = e.changedTouches[0].clientY - startY; startY = null; if (Math.abs(dy) < 25) return; const s = $("app").dataset.sheet; zetSheet(dy < 0 ? (s === "klein" ? "mid" : "groot") : (s === "groot" ? "mid" : "klein")); });
+
+function renderFilters() {
+  const f = $("filters"); f.replaceChildren();
+  for (const [k, s] of Object.entries(SOORTEN)) {
+    const n = alle().filter((p) => p.soort === k).length;
+    if (k === "overig" && !n) continue;
+    f.append(h("button", { type: "button", class: "filter", "aria-pressed": String(S.zicht[k]), onclick: () => { S.zicht[k] = !S.zicht[k]; if (S.gekozen && vind(S.gekozen)?.soort === k && !S.zicht[k]) kies(null); else { tekenPins(); render(); } } },
+      h("span", { class: "stip", style: `--k:${s.kleur}` }, SVG(ICON[k], 14, 2)), s.label, h("span", { class: "n", style: "font-weight:400" }, " " + n)));
+  }
+}
+
+function kies(id) {
+  if (!id) sluitFoto();
+  S.gekozen = id; S.modus = id ? "detail" : "lijst"; if (id && !S.zicht[vind(id).soort]) S.zicht[vind(id).soort] = true;
+  tekenPins(); render(); focusOp(id ? vind(id) : null); $("paneel").scrollTop = 0;
+  if (id) requestAnimationFrame(() => document.querySelector(".naam")?.focus({ preventScroll: true }));
+  bewaar();
+}
+function startToevoegen() { S.modus = "kiezen"; S.gekozen = null; focusOp(null); tekenPins(); $("banner").classList.add("aan"); zetSheet("klein"); render(); }
+function stopToevoegen() { S.modus = "lijst"; S.nieuwPunt = null; if (nieuwMarker) { map.removeLayer(nieuwMarker); nieuwMarker = null; } $("banner").classList.remove("aan"); zetSheet("mid"); render(); }
+
+function fotoVan(p) { const f = S.fotos.filter((x) => x.plek === p.id).sort((a, b) => b.at - a.at)[0]; return f ? "/_blob/" + f.asset : (p.foto || placeholder(p.kort)); }
+function schrijfMelding() {
+  if (S.magSchrijven === false) return h("p", { class: "melding" }, "Je kunt meekijken, maar nog niets toevoegen. Probeer het later opnieuw.");
+  if (!db && S.geladen) return h("p", { class: "melding" }, "Gedeelde toevoegingen zijn hier niet beschikbaar. Controleer je internetverbinding.");
+  return null;
+}
+
+function render() {
+  renderFilters();
+  const box = $("inhoud"); const ae = document.activeElement; const bezig = ae && box.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName);
+  if (bezig) return; // nooit een veld vervangen terwijl iemand typt
+  box.replaceChildren(S.modus === "detail" ? viewDetail(vind(S.gekozen)) : S.modus === "nieuw" ? viewNieuw() : viewLijst());
+}
+
+function viewLijst() {
+  const lijstPlekken = alle().filter((p) => p.soort !== "verblijf" && S.zicht[p.soort]);
+  const kan = db && S.magSchrijven !== false;
+  return h("div", {},
+    h("div", { class: "kop" }, h("div", {}, h("h1", { tekst: "Curaçao 2027" }), h("p", { tekst: "Familievakantie vanuit Jan Thiel" })),
+      kan ? h("button", { type: "button", class: "knop klein", onclick: startToevoegen }, SVG(P.plus, 18, 2.2), "Plek") : null),
+    S.modus === "kiezen" ? h("p", { class: "melding" }, "Tik op de kaart waar de nieuwe plek ligt.") : null,
+    h("button", { type: "button", class: "thuiskaart", onclick: () => kies(THUIS.id) },
+      h("img", { src: fotoVan(THUIS), alt: "" }),
+      h("span", {}, h("small", { tekst: "Thuisbasis" }), h("strong", { tekst: THUIS.kort }), h("span", { class: "sub", tekst: THUIS.sub })),
+      h("span", { class: "chev" }, SVG(P.verder, 18))),
+    h("h2", { class: "sectie" }, "Plekken ", h("span", { tekst: String(lijstPlekken.length) })),
+    lijstPlekken.length ? h("ul", { class: "groep" }, lijstPlekken.map((p) => {
+      const s = SOORTEN[p.soort]; const nTips = S.tips.filter((t) => t.plek === p.id).length;
+      const sub = p.familie ? `Van ${naam(p.door)} · ${kmT(p)}` : `${p.sub || s.een} · ${kmT(p)}`;
+      return h("li", {}, h("button", { type: "button", class: "rij", onclick: () => kies(p.id) },
+        h("span", { class: "badge" + (p.familie ? " familie" : ""), style: `background:${s.kleur}` }, p.familie ? SVG(P.ster, 15, 0) : String(p.nr)),
+        h("span", { class: "rijtekst" }, h("strong", { tekst: p.kort }), h("span", { tekst: sub + (nTips ? ` · ${nTips} ${nTips === 1 ? "tip" : "tips"}` : "") })),
+        h("span", { class: "chev" }, SVG(P.verder, 18))));
+    })) : h("p", { class: "leeg", tekst: "Geen plekken zichtbaar. Zet een filter boven de kaart aan." }),
+    schrijfMelding(),
+    S.fout ? h("p", { class: "melding fout", tekst: S.fout }) : null,
+    h("p", { class: "voet", tekst: "Afstanden zijn hemelsbreed vanaf Hilltop 02; de rijtijd ligt hoger. Toegangsprijzen en openingstijden wisselen, dus check ze vooraf. Alles wat iemand toevoegt, ziet de hele familie, met naam erbij." }));
+}
+
+function viewDetail(p) {
+  if (!p) return viewLijst();
+  const s = SOORTEN[p.soort]; const kan = db && S.magSchrijven !== false;
+  const tips = S.tips.filter((t) => t.plek === p.id).sort((a, b) => a.at - b.at);
+  const fotos = S.fotos.filter((f) => f.plek === p.id).sort((a, b) => b.at - a.at);
+  const meta = p.soort === "verblijf" ? p.sub : p.familie ? `Toegevoegd door ${naam(p.door)} ${datum(p.at)} · ${kmT(p)} vanaf huis` : `${kmT(p)} hemelsbreed vanaf Hilltop 02`;
+  return h("article", {},
+    h("button", { type: "button", class: "terug", onclick: () => kies(null) }, SVG(P.terug), "Plekken"),
+    h("img", { class: "foto", src: fotoVan(p), alt: p.naam }),
+    h("span", { class: "tag", style: `background:${s.kleur}` }, p.soort === "verblijf" ? SVG(P.huis, 14, 2) : p.familie ? SVG(P.ster, 14, 0) : h("b", { tekst: String(p.nr) }), p.familie ? s.een : (p.sub && p.soort !== "verblijf" ? p.sub : s.een)),
+    h("h2", { class: "naam", tabindex: "-1", tekst: p.naam }),
+    h("p", { class: "meta", tekst: meta }),
+    p.tekst ? h("p", { class: "lap", tekst: p.tekst }) : null,
+    p.details ? h("ul", { class: "groep details" }, p.details.map((d) => h("li", { tekst: d }))) : null,
+    p.notitie ? h("p", { class: "notitie", tekst: p.notitie }) : null,
+    h("div", { class: "acties" },
+      h("a", { class: "knop", href: routeG(p), target: "_blank", rel: "noopener noreferrer" }, SVG(P.route), p.soort === "verblijf" ? "Open in Google Maps" : "Plan route vanaf huis"),
+      h("a", { class: "knop zacht", href: routeA(p), target: "_blank", rel: "noopener noreferrer", tekst: "Open in Apple Kaarten" })),
+
+    h("h2", { class: "sectie" }, "Foto's ", h("span", { tekst: String(fotos.length) })),
+    fotos.length ? h("div", { class: "galerij" }, fotos.map((f) => h("figure", {}, h("img", { src: "/_blob/" + f.asset, alt: "Foto van " + naam(f.door), loading: "lazy" }),
+      h("figcaption", {}, naam(f.door), magWeg(f.door) ? h("button", { type: "button", class: "weg-knop", "aria-label": "Verwijder foto", onclick: () => verwijderFoto(f) }, "Verwijder") : null)))) : null,
+    kan && S.magFoto ? h("label", { class: "knop zacht", style: "margin-top:10px", role: "button" }, SVG(P.camera), "Foto toevoegen",
+      h("input", { type: "file", accept: "image/*", class: "verborgen", onchange: (e) => uploadFoto(p, e.target) })) : (fotos.length ? null : h("p", { class: "leeg", tekst: "Nog geen foto's van deze plek." })),
+    h("p", { class: "melding", id: "fotostatus", hidden: true }),
+
+    h("h2", { class: "sectie" }, "Tips van de familie ", h("span", { tekst: String(tips.length) })),
+    tips.length ? h("ul", { class: "tips" }, tips.map((t) => h("li", { class: "tip" },
+      h("header", {}, h("strong", { tekst: naam(t.door) }), h("span", {}, datum(t.at), magWeg(t.door) ? h("button", { type: "button", class: "weg-knop", onclick: () => verwijder("tips/" + t.id) }, "Verwijder") : null)),
+      h("p", { tekst: t.tekst })))) : h("p", { class: "leeg", tekst: "Nog geen tips. Weet jij iets handigs over deze plek?" }),
+    kan ? h("form", { onsubmit: (e) => { e.preventDefault(); plaatsTip(p, e.target); } },
+      h("label", { class: "veld", for: "veld-tip", tekst: "Jouw tip" }),
+      h("textarea", { id: "veld-tip", class: "invoer", rows: "3", maxlength: "1000", placeholder: "Bijv. vroeg gaan, parkeren aan de linkerkant", oninput: (e) => { S.conceptTip = e.target.value; bewaar(); } }),
+      h("button", { type: "submit", class: "knop", style: "margin-top:10px" }, "Plaats tip")) : schrijfMelding(),
+    p.familie && magWeg(p.door) ? h("button", { type: "button", class: "knop zacht", style: "margin-top:24px;color:var(--fout)", onclick: () => { if (confirmVerwijder()) verwijder("plekken/" + p.id, true); } }, "Verwijder deze plek") : null);
+}
+let bevestigd = 0;
+function confirmVerwijder() { const nu = Date.now(); if (nu - bevestigd < 4000) return true; bevestigd = nu; const b = [...document.querySelectorAll(".knop.zacht")].pop(); if (b) b.textContent = "Tik nogmaals om te verwijderen"; return false; }
+
+function viewNieuw() {
+  let soort = S.conceptSoort || "strand";
+  const seg = h("div", { class: "segment", role: "group", "aria-label": "Soort plek" });
+  const tekenSeg = () => { seg.replaceChildren(...["strand", "borrel", "overig"].map((k) => h("button", { type: "button", "aria-pressed": String(soort === k), onclick: () => { soort = S.conceptSoort = k; tekenSeg(); } }, k === "strand" ? "Strand" : k === "borrel" ? "Borrel" : "Overig"))); };
+  tekenSeg();
+  return h("form", { onsubmit: (e) => { e.preventDefault(); slaPlekOp(e.target, soort); } },
+    h("button", { type: "button", class: "terug", onclick: stopToevoegen }, SVG(P.terug), "Annuleer"),
+    h("h2", { class: "naam", tekst: "Nieuwe plek" }),
+    h("p", { class: "meta", tekst: S.nieuwPunt ? `${km(THUIS, S.nieuwPunt).toFixed(1).replace(".", ",")} km hemelsbreed vanaf Hilltop 02. Tik opnieuw op de kaart om te verplaatsen.` : "" }),
+    h("label", { class: "veld", for: "veld-naam", tekst: "Naam" }),
+    h("input", { id: "veld-naam", name: "naam", class: "invoer", required: true, maxlength: "60", autocomplete: "off", placeholder: "Bijv. Playa Jeremi", value: S.conceptNaam || "", oninput: (e) => { S.conceptNaam = e.target.value; bewaar(); } }),
+    h("label", { class: "veld", tekst: "Soort" }), seg,
+    h("label", { class: "veld", for: "veld-tekst", tekst: "Waarom leuk?" }),
+    h("textarea", { id: "veld-tekst", name: "tekst", class: "invoer", rows: "3", maxlength: "1000", placeholder: "Wat moet de rest weten?", oninput: (e) => { S.conceptTekst = e.target.value; bewaar(); } }, S.conceptTekst || ""),
+    h("button", { type: "submit", class: "knop", style: "margin-top:16px" }, "Plek toevoegen"),
+    h("p", { class: "melding fout", id: "nieuwfout", hidden: true }));
+}
+map.on("click", () => { if (S.modus === "nieuw" && S.nieuwPunt) { /* verplaatsen gebeurt via kiezen-modus */ } });
+
+/* ---------- Schrijven ---------- */
+function toonFout(id, tekst) { const e = $(id); if (e) { e.hidden = false; e.textContent = tekst; } else { S.fout = tekst; render(); } }
+const foutTekst = (e) => e?.code === "quota_exceeded" ? "De opslag is vol. Verwijder eerst iets." : e?.code === "invalid_argument" ? "Opslaan mag niet met jouw toegang. Probeer het later opnieuw." : "Opslaan lukte niet. Probeer het zo nog eens.";
+async function slaPlekOp(form, soort) {
+  const n = form.naam.value.trim(); if (!n || !S.nieuwPunt) return;
+  const knop = form.querySelector("button[type=submit]"); knop.disabled = true;
+  try {
+    await db.collection("plekken").add({ naam: n.slice(0, 60), soort, tekst: form.tekst.value.trim().slice(0, 1000), lat: S.nieuwPunt.lat, lng: S.nieuwPunt.lng, door: S.ik, at: Date.now() });
+    S.conceptNaam = S.conceptTekst = ""; document.activeElement?.blur();
+    if (nieuwMarker) { map.removeLayer(nieuwMarker); nieuwMarker = null; }
+    S.modus = "lijst"; S.nieuwPunt = null; zetSheet("mid"); render(); bewaar();
+  } catch (e) { if (e?.code === "invalid_argument") S.magSchrijven = false; knop.disabled = false; toonFout("nieuwfout", foutTekst(e)); }
+}
+async function plaatsTip(p, form) {
+  const t = form.querySelector("textarea").value.trim(); if (!t) return;
+  const knop = form.querySelector("button[type=submit]"); knop.disabled = true;
+  try { await db.collection("tips").add({ plek: p.id, tekst: t.slice(0, 1000), door: S.ik, at: Date.now() }); S.conceptTip = ""; document.activeElement?.blur(); render(); bewaar(); }
+  catch (e) { if (e?.code === "invalid_argument") S.magSchrijven = false; knop.disabled = false; S.fout = foutTekst(e); document.activeElement?.blur(); render(); }
+}
+async function verwijder(pad, terug) { try { await db.doc(pad).delete(); if (terug) kies(null); } catch (e) { S.fout = foutTekst(e); render(); } }
+async function verwijderFoto(f) { try { await db.doc("fotos/" + f.id).delete(); try { await assets?.delete(f.asset); } catch {} } catch (e) { S.fout = foutTekst(e); render(); } }
+async function verklein(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const max = 1600, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+}
+async function uploadFoto(p, input) {
+  const file = input.files?.[0]; if (!file) return;
+  const st = $("fotostatus"); const zeg = (t, fout) => { if (st) { st.hidden = false; st.textContent = t; st.className = "melding" + (fout ? " fout" : ""); } };
+  zeg("Foto wordt geüpload...");
+  let blob; try { blob = await verklein(file); } catch { zeg("Deze foto kan niet worden gelezen. Kies een JPG of PNG.", true); return; }
+  try {
+    const a = await assets.upload(blob);
+    await db.collection("fotos").add({ plek: p.id, asset: a.id, door: S.ik, at: Date.now() });
+  } catch (e) { zeg(e?.code === "unsupported_type" ? e.message : foutTekst(e), true); }
+  input.value = "";
+}
+
+/* ---------- Bewaren bij herladen ---------- */
+function bewaar() { /* snapshot wordt opgevraagd door het platform */ }
+window.claude?.hot?.snapshot?.(() => ({ gekozen: S.gekozen, conceptNaam: S.conceptNaam || "", conceptTekst: S.conceptTekst || "", conceptTip: S.conceptTip || "" }));
+
+/* ---------- Gedeelde gegevens ---------- */
+async function namenOphalen() {
+  if (!user) return;
+  const ids = [...new Set([...S.familie, ...S.tips, ...S.fotos].map((x) => x.door).filter(Boolean))].filter((id) => !(id in S.namen));
+  if (!ids.length) return;
+  try { const ps = await user.profiles(ids); for (const id of ids) S.namen[id] = (ps?.[id]?.name || "").split(" ")[0] || ps?.[id]?.name || "Iemand"; render(); } catch {}
+}
+function luister(pad, zet) {
+  let klaar = false; const t = setTimeout(() => { if (!klaar) { S.fout = "De gedeelde toevoegingen laden nog niet. Controleer je verbinding."; render(); } }, 10000);
+  db.collection(pad).orderBy("at", "desc").limit(1000).onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) { klaar = true; clearTimeout(t); if (S.fout.startsWith("De gedeelde")) S.fout = ""; }
+    zet(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    tekenPins(); render(); namenOphalen();
+  }, () => { clearTimeout(t); S.fout = "De gedeelde toevoegingen zijn nu niet bereikbaar."; render(); });
+}
+const geldig = (x) => typeof x.lat === "number" && typeof x.lng === "number" && x.lat > 11.9 && x.lat < 12.5 && x.lng > -69.3 && x.lng < -68.6 && typeof x.naam === "string";
+async function start(hot) {
+  if (hot?.gekozen) S.gekozen = hot.gekozen; Object.assign(S, { conceptNaam: hot?.conceptNaam || "", conceptTekst: hot?.conceptTekst || "", conceptTip: hot?.conceptTip || "" });
+  tekenPins(); render(); if (S.gekozen && vind(S.gekozen)) kies(S.gekozen);
+  const use = window.claude?.use;
+  if (!use) { S.geladen = true; render(); return; }
+  [db, user] = await Promise.all([use("db").catch(() => null), use("user").catch(() => null)]);
+  S.geladen = true;
+  if (user) {
+    try { S.ik = await user.id(); } catch {}
+    try { S.eigenaar = !!(await user.isOwner()); } catch {}
+    try { const c = await user.can("data.write"); S.magSchrijven = c === null ? null : !!c; } catch {}
+    try { const me = await user.me(); if (S.ik && me?.name) S.namen[S.ik] = me.name.split(" ")[0]; } catch {}
+  }
+  if (db && S.ik) {
+    luister("plekken", (rows) => { S.familie = rows.filter(geldig).map((x) => ({ id: x.id, familie: true, soort: SOORTEN[x.soort] && x.soort !== "verblijf" ? x.soort : "overig", naam: x.naam, kort: x.naam, tekst: String(x.tekst || ""), lat: x.lat, lng: x.lng, door: x.door, at: x.at })); });
+    luister("tips", (rows) => { S.tips = rows.filter((x) => typeof x.tekst === "string" && typeof x.plek === "string"); });
+    luister("fotos", (rows) => { S.fotos = rows.filter((x) => typeof x.asset === "string" && /^[\w.-]+$/.test(x.asset)); });
+    use("assets").then((a) => { assets = a; S.magFoto = !!a; render(); }).catch(() => {});
+  } else if (db && !S.ik) { db = null; }
+  render();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (S.modus === "kiezen" || S.modus === "nieuw") stopToevoegen(); else kies(null); } });
+}
+</script>
+</body>
+</html>
