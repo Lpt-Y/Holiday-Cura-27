@@ -30,15 +30,6 @@ button,input,textarea{font:inherit;color:inherit}
 .kaartvak{position:relative;grid-column:2}
 #kaart{position:absolute;inset:0;background:var(--zee)}
 .kaartvak{overflow:hidden}
-.zoomfoto{position:absolute;inset:0;z-index:1050;display:none;overflow:hidden;background:#000;clip-path:circle(0 at var(--x) var(--y));transition:clip-path .9s cubic-bezier(.32,.72,0,1)}
-.zoomfoto.aan{display:block}
-.zoomfoto.open{clip-path:circle(150% at var(--x) var(--y))}
-.zoomfoto{position:fixed;z-index:2000}
-.zoomfoto img{width:100%;height:100%;object-fit:cover;display:block}
-@media (orientation:landscape){.zoomfoto img{object-fit:contain}.zoomfoto .titel{bottom:16px!important}}
-.zoomfoto .titel{position:absolute;left:16px;right:72px;bottom:calc(24px + env(safe-area-inset-bottom));color:#fff;font:700 26px/1.15 var(--font);text-shadow:0 2px 10px rgba(0,0,0,.6)}
-@media (min-width:900px){.zoomfoto .titel{bottom:24px}}
-.zoomfoto .sluit{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:26px;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .leaflet-container{background:var(--zee)!important;font:inherit}
 .kust{fill:var(--land);fill-opacity:1;stroke:var(--kust);stroke-width:1.5}
 .weg-rand{stroke:var(--wegrand);fill:none}
@@ -170,7 +161,6 @@ h2.sectie span{font-size:15px;font-weight:400;color:var(--tekst2)}
     <button type="button" class="glas rond" id="alles" aria-label="Toon alle plekken" title="Toon alle plekken">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     </button>
-    <div class="zoomfoto" id="zoomfoto" role="dialog" aria-label="Foto van de plek"><img id="zoomimg" alt=""><div class="titel" id="zoomtitel"></div><button type="button" class="sluit" id="zoomsluit" aria-label="Sluit foto">×</button></div>
     <div class="glas banner" id="banner" role="status"><span>Tik op de kaart waar de plek ligt</span><button type="button" id="annuleer">Annuleer</button></div>
   </div>
   <aside class="paneel" id="paneel" aria-label="Plekken">
@@ -315,12 +305,8 @@ function tekenPins() {
 function marge() { const ph = smal() ? $("paneel").offsetHeight : 0; return smal() ? { paddingTopLeft: [28, 120], paddingBottomRight: [28, ph + 24] } : { paddingTopLeft: [60, 90], paddingBottomRight: [60, 60] }; }
 function focusOp(p) {
   if (lijn) { map.removeLayer(lijn); lijn = null; }
-  if (!p) return;
-  const o = { ...marge(), animate: !rustig(), duration: 0.6, maxZoom: 15 };
-  sluitFoto(); map.once("moveend", () => { if (S.gekozen === p.id) toonFoto(p); });
-  if (p.soort === "verblijf") { map.flyToBounds(L.latLng(p.lat, p.lng).toBounds(1500), o); return; }
+  if (!p || p.soort === "verblijf") return;
   lijn = L.polyline([[THUIS.lat, THUIS.lng], [p.lat, p.lng]], { color: SOORTEN[p.soort].kleur, weight: 3, opacity: 0.95, dashArray: "1 9", lineCap: "round", interactive: false }).addTo(map);
-  map.flyToBounds(L.latLngBounds([[THUIS.lat, THUIS.lng], [p.lat, p.lng]]), o);
 }
 map.on("click", (e) => {
   if (S.modus !== "kiezen") return;
@@ -330,16 +316,6 @@ map.on("click", (e) => {
   S.modus = "nieuw"; $("banner").classList.remove("aan"); zetSheet("groot"); render();
   setTimeout(() => $("veld-naam")?.focus(), 380);
 });
-function toonFoto(p) {
-  const zf = $("zoomfoto"), pt = map.latLngToContainerPoint([p.lat, p.lng]);
-  zf.style.setProperty("--x", pt.x + "px"); zf.style.setProperty("--y", pt.y + "px");
-  $("zoomimg").src = fotoVan(p); $("zoomimg").alt = p.naam; $("zoomtitel").textContent = p.kort;
-  const r = $("kaart").getBoundingClientRect(); zf.style.setProperty("--x", (r.left + pt.x) + "px"); zf.style.setProperty("--y", (r.top + pt.y) + "px");
-  zf.classList.add("aan"); requestAnimationFrame(() => requestAnimationFrame(() => zf.classList.add("open")));
-}
-function sluitFoto() { const zf = $("zoomfoto"); if (!zf.classList.contains("aan")) return; zf.classList.remove("open"); setTimeout(() => { if (!zf.classList.contains("open")) zf.classList.remove("aan"); }, 650); }
-$("zoomsluit").addEventListener("click", sluitFoto);
-$("zoomfoto").addEventListener("click", (e) => { if (e.target.id !== "zoomsluit") sluitFoto(); });
 $("alles").addEventListener("click", () => { const pts = alle().filter((p) => S.zicht[p.soort]).map((p) => [p.lat, p.lng]); if (pts.length) map.flyToBounds(L.latLngBounds(pts), { ...marge(), animate: !rustig(), duration: 0.6, maxZoom: 14 }); });
 $("annuleer").addEventListener("click", () => stopToevoegen());
 
@@ -361,9 +337,8 @@ function renderFilters() {
 }
 
 function kies(id) {
-  if (!id) sluitFoto();
   S.gekozen = id; S.modus = id ? "detail" : "lijst"; if (id && !S.zicht[vind(id).soort]) S.zicht[vind(id).soort] = true;
-  tekenPins(); render(); focusOp(id ? vind(id) : null); $("paneel").scrollTop = 0;
+  tekenPins(); render(); focusOp(id ? vind(id) : null); if (id && smal()) zetSheet("groot"); $("paneel").scrollTop = 0;
   if (id) requestAnimationFrame(() => document.querySelector(".naam")?.focus({ preventScroll: true }));
   bewaar();
 }
